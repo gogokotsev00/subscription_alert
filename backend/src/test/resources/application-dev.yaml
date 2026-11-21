@@ -1,0 +1,5 @@
+# Profile used only by `./gradlew bootTestRun` for local development.
+app:
+  bootstrap:
+    admin-username: admin
+    admin-password: admin12345

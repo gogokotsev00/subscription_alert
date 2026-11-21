@@ -1,0 +1,57 @@
+spring:
+  application:
+    name: subscription-alert
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/subscription_alert}
+    username: ${DB_USERNAME:subscription_alert}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  # SMTP is optional: set SPRING_MAIL_HOST (plus SPRING_MAIL_PORT/USERNAME/PASSWORD) and MAIL_FROM to enable e-mails.
+  mail:
+    properties:
+      mail.smtp.auth: ${MAIL_SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${MAIL_STARTTLS:true}
+
+server:
+  port: 8080
+  servlet:
+    session:
+      timeout: ${SESSION_TIMEOUT:7d}
+      cookie:
+        http-only: true
+        same-site: strict
+        secure: ${SESSION_COOKIE_SECURE:false}
+  request:
+    header:
+      forwarded:
+        strategy: framework
+
+management:
+  health:
+    # An SMTP outage must not mark the whole app as unhealthy (and trigger container restarts).
+    mail:
+      enabled: false
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+app:
+  bootstrap:
+    admin-username: ${APP_ADMIN_USERNAME:admin}
+    admin-password: ${APP_ADMIN_PASSWORD:}
+  reminders:
+    cron: ${APP_REMINDER_CRON:0 0 * * * *}
+    max-email-attempts: 5
+  mail:
+    from: ${MAIL_FROM:}
+    app-url: ${APP_URL:http://localhost}
