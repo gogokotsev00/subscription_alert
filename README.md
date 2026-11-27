@@ -26,8 +26,8 @@ in-app notifications, and optional e-mail reminders.
 
 | Area | What you get |
 |---|---|
-| **Subscriptions** | Name, price, **monthly or yearly** billing, renewal (first payment) date, optional **expiration date**, category, website, notes, and pause/active status. |
-| **Income & bills** | Salary and other income, plus rent, electricity, internet, insurance, and similar bills. All entries share the same monthly/yearly model. |
+| **Subscriptions** | Name, price, **monthly or yearly** billing, renewal (first payment) date, optional **expiration date**, category, website, notes, and pause/active status. Click **Name**, **Amount**, or **Next payment** to sort; click again to reverse the order. Entries without a next payment stay at the bottom. |
+| **Income & bills** | Salary and other income, plus rent, electricity, internet, insurance, and similar bills. All entries share the same monthly/yearly model and sortable table columns as Subscriptions. |
 | **Categories** | Nine defaults (Salary, Housing, Utilities, Internet & Phone, Streaming, Software, Transport, Insurance, and Other). You can add, rename, recolor, or delete categories. Entries from a deleted category become *Uncategorised*. |
 | **Money left** | Two numbers each month: **cash flow**, meaning what is actually charged this month, and **budget**, meaning the average month with yearly costs ÷ 12. |
 | **Category breakdown** | For each category, shows what is charged this month and the monthly average. |
@@ -35,7 +35,7 @@ in-app notifications, and optional e-mail reminders.
 | **Alert banner** | The dashboard shows a message such as "⚠ 2 payments due within 7 days totalling €65.99. 1 due today!" |
 | **Notifications** | A background job creates reminders for payments in the danger window and for subscriptions that will expire soon. The 🔔 badge shows the unread count. |
 | **E-mail reminders** | Optional. Uses any SMTP server, retries failed sends up to 5 times, and never sends the same reminder twice. |
-| **Calendar** | Shows every payment and payday month by month, with that month's balance. Past entries are marked **Paid** in green. |
+| **Calendar** | Shows that month's balance and groups entries into **Income**, **Bill**, and **Subscription**, in that order. Past income is marked **Received** and past expenses are marked **Paid**. |
 | **Hide salary** | A header button replaces income, salary, and money-left amounts with dots. The choice is remembered in the browser. |
 | **Settings** | Currency, time zone, alert thresholds, e-mail address, and password change. |
 | **Self-hosted** | Run it with one `docker compose up`. Caddy handles automatic HTTPS, PostgreSQL stores the data, and backup/restore scripts are included. |

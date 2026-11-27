@@ -350,6 +350,16 @@ tr.inactive {
   color: var(--muted);
   font-weight: 600;
 }
+.table-sort {
+  background: none;
+  color: inherit;
+  font-weight: inherit;
+  padding: 0;
+  white-space: nowrap;
+}
+.table-sort:hover {
+  color: var(--primary);
+}
 .num {
   text-align: right !important;
   white-space: nowrap;

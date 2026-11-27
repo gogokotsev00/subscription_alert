@@ -73,12 +73,17 @@ describe('PaymentList', () => {
     expect(items[0]).toHaveTextContent('Due today')
     expect(items[1]).toHaveTextContent('income')
     expect(items[1]).not.toHaveTextContent('In 3 days')
+    expect(items[1]).not.toHaveTextContent('Received')
   })
 
-  it('marks past payments as paid', () => {
+  it('marks past expenses as paid and past income as received', () => {
     render(
       <PaymentList
-        payments={[payment({ daysUntil: -2, urgency: 'NONE' }), payment({ itemId: 2, daysUntil: 0 })]}
+        payments={[
+          payment({ daysUntil: -2, urgency: 'NONE' }),
+          payment({ itemId: 2, daysUntil: 0 }),
+          payment({ itemId: 3, name: 'Salary', kind: 'INCOME', daysUntil: -1, urgency: 'NONE' }),
+        ]}
         currency="EUR"
         emptyText="none"
       />,
@@ -86,6 +91,7 @@ describe('PaymentList', () => {
     const items = screen.getAllByRole('listitem')
     expect(items[0]).toHaveTextContent('Paid')
     expect(items[1]).not.toHaveTextContent('Paid')
+    expect(items[2]).toHaveTextContent('Received')
   })
 
   it('renders the empty text', () => {

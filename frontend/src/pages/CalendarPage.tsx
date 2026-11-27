@@ -1,10 +1,17 @@
 import { useState } from 'react'
 import { api } from '../api/client'
+import type { ItemKind } from '../api/types'
 import { PaymentList } from '../components/PaymentList'
 import { SensitiveMoney } from '../components/SensitiveMoney'
 import { currentMonth, formatMoney, formatMonth, shiftMonth } from '../lib/format'
 import { useCurrency } from '../lib/session'
 import { useAsync } from '../lib/useAsync'
+
+const paymentGroups: { kind: ItemKind; title: string; emptyText: string }[] = [
+  { kind: 'INCOME', title: 'Income', emptyText: 'No income this month.' },
+  { kind: 'BILL', title: 'Bill', emptyText: 'No bills this month.' },
+  { kind: 'SUBSCRIPTION', title: 'Subscription', emptyText: 'No subscriptions this month.' },
+]
 
 /** Month-by-month view of every payment and payday, with that month's cash-flow balance. */
 export function CalendarPage() {
@@ -36,9 +43,18 @@ export function CalendarPage() {
               <SensitiveMoney amount={data.cashFlow.left} currency={currency} />
             </strong>
           </div>
-          <div className="card">
-            <PaymentList payments={data.payments} currency={currency} emptyText="No payments this month." />
-          </div>
+          {paymentGroups.map(({ kind, title, emptyText }) => (
+            <section key={kind} className="card" aria-label={title}>
+              <h2>{title}</h2>
+              <PaymentList
+                payments={data.payments
+                  .filter((payment) => payment.kind === kind)
+                  .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))}
+                currency={currency}
+                emptyText={emptyText}
+              />
+            </section>
+          ))}
         </>
       )}
     </div>

@@ -14,10 +14,14 @@ interface Props {
   kinds: ItemKind[]
 }
 
+type SortColumn = 'name' | 'amount' | 'nextPaymentDate'
+type SortDirection = 'ascending' | 'descending'
+
 /** List + create/edit/delete for one group of item kinds (subscriptions, or income & bills). */
 export function ItemsPage({ title, kinds }: Props) {
   const currency = useCurrency()
   const [editing, setEditing] = useState<Item | 'new' | null>(null)
+  const [sort, setSort] = useState<{ column: SortColumn; direction: SortDirection } | null>(null)
   const { data, error, reload } = useAsync<{ items: Item[]; categories: Category[] }>(
     async () => {
       const [items, categories] = await Promise.all([api.items(), api.categories()])
@@ -38,6 +42,41 @@ export function ItemsPage({ title, kinds }: Props) {
   const monthlyTotal = data.items
     .filter((i) => i.active && i.kind !== 'INCOME')
     .reduce((sum, i) => sum + i.monthlyEquivalent, 0)
+
+  const items = sort
+    ? [...data.items].sort((a, b) => {
+        let comparison: number
+        if (sort.column === 'nextPaymentDate') {
+          if (a.nextPaymentDate === null) return b.nextPaymentDate === null ? 0 : 1
+          if (b.nextPaymentDate === null) return -1
+          comparison = a.nextPaymentDate.localeCompare(b.nextPaymentDate)
+        } else if (sort.column === 'amount') {
+          comparison = a.amount - b.amount
+        } else {
+          comparison = a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+        }
+        return sort.direction === 'ascending' ? comparison : -comparison
+      })
+    : data.items
+
+  function sortHeader(column: SortColumn, label: string, className?: string) {
+    const direction = sort?.column === column ? sort.direction : undefined
+    return (
+      <th className={className} aria-sort={direction}>
+        <button
+          className="table-sort"
+          onClick={() =>
+            setSort((current) => ({
+              column,
+              direction: current?.column === column && current.direction === 'ascending' ? 'descending' : 'ascending',
+            }))
+          }
+        >
+          {label} <span aria-hidden="true">{direction === 'ascending' ? '↑' : direction === 'descending' ? '↓' : '↕'}</span>
+        </button>
+      </th>
+    )
+  }
 
   return (
     <div className="stack">
@@ -69,18 +108,18 @@ export function ItemsPage({ title, kinds }: Props) {
           <table className="table">
             <thead>
               <tr>
-                <th>Name</th>
+                {sortHeader('name', 'Name')}
                 {kinds.length > 1 && <th>Type</th>}
                 <th>Category</th>
-                <th className="num">Amount</th>
+                {sortHeader('amount', 'Amount', 'num')}
                 <th>Cycle</th>
-                <th>Next payment</th>
+                {sortHeader('nextPaymentDate', 'Next payment')}
                 <th>Expires</th>
                 <th />
               </tr>
             </thead>
             <tbody>
-              {data.items.map((item) => (
+              {items.map((item) => (
                 <tr key={item.id} className={`${urgencyClass(item.urgency)} ${item.active ? '' : 'inactive'}`}>
                   <td>
                     {item.url ? (

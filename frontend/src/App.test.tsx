@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
-import type { MonthForecast, Settings, UpcomingPayments } from './api/types'
+import type { Item, MonthForecast, Settings, UpcomingPayments } from './api/types'
 import { json, mockFetch } from './test/fetchMock'
 
 const settings: Settings = {
@@ -115,6 +115,125 @@ describe('App', () => {
     render(<App />)
     const cashFlow = await screen.findByLabelText('Left this month (cash flow)')
     expect(within(cashFlow).getByText(/25/)).toHaveClass('amount-negative')
+  })
+
+  it('groups calendar payments under Income, Bill, and Subscription in that order', async () => {
+    const pastPayment = { date: '2026-11-20', amount: 100, category: null, daysUntil: -1, urgency: 'NONE' } as const
+    mockFetch({
+      ...loggedInRoutes,
+      '/api/auth/me': { id: 1, username: 'alice' },
+      '/api/forecast': {
+        ...forecast,
+        payments: [
+          { ...upcoming.payments[0], itemId: 3, name: 'Netflix' },
+          { ...upcoming.payments[0], itemId: 4, name: 'Adobe', kind: 'SUBSCRIPTION' },
+          { ...pastPayment, itemId: 1, kind: 'BILL', name: 'Rent' },
+          { ...pastPayment, itemId: 5, kind: 'BILL', name: 'Electricity' },
+          { ...pastPayment, itemId: 2, kind: 'INCOME', name: 'Salary' },
+          { ...pastPayment, itemId: 6, kind: 'INCOME', name: 'Bonus' },
+        ],
+      },
+    })
+    window.history.pushState({}, '', '/calendar')
+    render(<App />)
+
+    const headings = await screen.findAllByRole('heading', { level: 2 })
+    expect(headings.map((heading) => heading.textContent)).toEqual(['Income', 'Bill', 'Subscription'])
+    expect(
+      within(screen.getByRole('region', { name: 'Income' }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([expect.stringContaining('Bonus'), expect.stringContaining('Salary')])
+    expect(
+      within(screen.getByRole('region', { name: 'Bill' }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([expect.stringContaining('Electricity'), expect.stringContaining('Rent')])
+    expect(
+      within(screen.getByRole('region', { name: 'Subscription' }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([expect.stringContaining('Adobe'), expect.stringContaining('Netflix')])
+    expect(within(screen.getByRole('region', { name: 'Income' })).getAllByText('Received')).toHaveLength(2)
+    expect(within(screen.getByRole('region', { name: 'Bill' })).getAllByText('Paid')).toHaveLength(2)
+  })
+
+  it('keeps all three calendar sections visible when the month is empty', async () => {
+    mockFetch({ ...loggedInRoutes, '/api/auth/me': { id: 1, username: 'alice' } })
+    window.history.pushState({}, '', '/calendar')
+    render(<App />)
+
+    expect(await screen.findByRole('region', { name: 'Income' })).toHaveTextContent('No income this month.')
+    expect(screen.getByRole('region', { name: 'Bill' })).toHaveTextContent('No bills this month.')
+    expect(screen.getByRole('region', { name: 'Subscription' })).toHaveTextContent('No subscriptions this month.')
+  })
+
+  it.each(['/subscriptions', '/budget'])('sorts %s by name, amount, and next payment in both directions', async (path) => {
+    const base: Item = {
+      id: 1,
+      name: 'Zebra',
+      kind: path === '/subscriptions' ? 'SUBSCRIPTION' : 'BILL',
+      amount: 2,
+      billingCycle: 'MONTHLY',
+      startDate: '2026-01-01',
+      expirationDate: null,
+      category: null,
+      active: true,
+      notes: null,
+      url: null,
+      monthlyEquivalent: 2,
+      nextPaymentDate: '2027-01-02',
+      daysUntilNextPayment: 30,
+      urgency: 'NONE',
+      expiresSoon: false,
+    }
+    const items: Item[] = [
+      base,
+      {
+        ...base,
+        id: 2,
+        name: 'alpha',
+        kind: path === '/budget' ? 'INCOME' : base.kind,
+        amount: 100,
+        nextPaymentDate: '2026-12-31',
+      },
+      { ...base, id: 3, name: 'Beta', amount: 10, nextPaymentDate: '2027-01-01' },
+      { ...base, id: 4, name: 'Dormant', amount: 0, active: false, nextPaymentDate: null, daysUntilNextPayment: null },
+    ]
+    mockFetch({
+      ...loggedInRoutes,
+      '/api/auth/me': { id: 1, username: 'alice' },
+      '/api/items': items,
+      '/api/categories': [],
+    })
+    window.history.pushState({}, '', path)
+    render(<App />)
+    const user = userEvent.setup()
+    const table = await screen.findByRole('table')
+    const names = () =>
+      within(table)
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => within(row).getAllByRole('cell')[0].textContent)
+    expect(names()).toEqual(['Zebra', 'alpha', 'Beta', 'Dormant (paused)'])
+
+    await user.click(within(table).getByRole('button', { name: 'Name' }))
+    expect(names()).toEqual(['alpha', 'Beta', 'Dormant (paused)', 'Zebra'])
+    expect(within(table).getByRole('columnheader', { name: /Name/ })).toHaveAttribute('aria-sort', 'ascending')
+    await user.click(within(table).getByRole('button', { name: 'Name' }))
+    expect(names()).toEqual(['Zebra', 'Dormant (paused)', 'Beta', 'alpha'])
+    expect(within(table).getByRole('columnheader', { name: /Name/ })).toHaveAttribute('aria-sort', 'descending')
+
+    await user.click(within(table).getByRole('button', { name: 'Amount' }))
+    expect(names()).toEqual(['Dormant (paused)', 'Zebra', 'Beta', 'alpha'])
+    expect(within(table).getByRole('columnheader', { name: /Name/ })).not.toHaveAttribute('aria-sort')
+    await user.click(within(table).getByRole('button', { name: 'Amount' }))
+    expect(names()).toEqual(['alpha', 'Beta', 'Zebra', 'Dormant (paused)'])
+
+    await user.click(within(table).getByRole('button', { name: 'Next payment' }))
+    expect(names()).toEqual(['alpha', 'Beta', 'Zebra', 'Dormant (paused)'])
+    await user.click(within(table).getByRole('button', { name: 'Next payment' }))
+    expect(names()).toEqual(['Zebra', 'Beta', 'alpha', 'Dormant (paused)'])
   })
 
   it('hides salary, income and money left until shown again', async () => {

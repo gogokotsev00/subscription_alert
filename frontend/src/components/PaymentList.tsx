@@ -29,7 +29,7 @@ export function PaymentList({ payments, currency, emptyText }: Props) {
               {p.kind === 'INCOME' ? <SensitiveMoney amount={p.amount} currency={currency} /> : formatMoney(p.amount, currency)}
             </span>
             {p.kind !== 'INCOME' && p.daysUntil >= 0 && <UrgencyBadge urgency={p.urgency} daysUntil={p.daysUntil} />}
-            {p.daysUntil < 0 && <span className="paid-status">Paid</span>}
+            {p.daysUntil < 0 && <span className="paid-status">{p.kind === 'INCOME' ? 'Received' : 'Paid'}</span>}
           </div>
         </li>
       ))}
